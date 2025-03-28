@@ -14,7 +14,7 @@
   "license": "MIT",
   "icon": "images/icon.png",
   "activationEvents": [
-    "*"
+    "onStartupFinished"
   ],
   "repository": {
     "type": "git",
@@ -41,9 +41,38 @@
       {
         "command": "linenote.removeNote",
         "title": "%command.removeNote.title%"
+      },
+      {
+        "command": "linenote.refreshNotes",
+        "title": "Refresh Notes"
       }
     ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "linenote-sidebar",
+          "title": "Line Notes",
+          "icon": "images/icon.png"
+        }
+      ]
+    },
+    "views": {
+      "linenote-sidebar": [
+        {
+          "id": "linenote-notes-view",
+          "name": "Notes",
+          "when": "true"
+        }
+      ]
+    },
     "menus": {
+      "view/title": [
+        {
+          "command": "linenote.refreshNotes",
+          "when": "view == linenote-notes-view",
+          "group": "navigation"
+        }
+      ],
       "editor/context": [
         {
           "command": "linenote.addNote"
