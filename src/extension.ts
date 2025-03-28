@@ -159,20 +159,37 @@ export const activate = (context: vscode.ExtensionContext) => {
         from: number
         to: number
       }) => {
-        const editor = vscode.window.activeTextEditor
-        if (editor) {
+        try {
+          console.log(`Line Note: Revealing lines ${from}-${to} in ${fsPath}`)
+
+          // First, open the document
           const doc = await vscode.workspace.openTextDocument(
             vscode.Uri.file(fsPath)
           )
+
+          // Create a selection from the specified line range
+          // Subtract 1 because API's line number starts with 0, not 1
           const selection = new vscode.Range(
-            // subtract 1 because api's line number starts with 0, not 1
-            doc.lineAt(from - 1).range.start,
-            doc.lineAt(to - 1).range.end
+            doc.lineAt(Math.max(0, from - 1)).range.start,
+            doc.lineAt(Math.min(doc.lineCount - 1, to - 1)).range.end
           )
 
+          // Show the document with the selection
           await vscode.window.showTextDocument(doc, {
             selection,
+            viewColumn: vscode.ViewColumn.Active,
+            preserveFocus: false,
+            preview: false,
           })
+
+          console.log(
+            `Line Note: Successfully revealed lines ${from}-${to} in ${fsPath}`
+          )
+        } catch (error: any) {
+          console.error("Line Note: Error revealing lines:", error)
+          vscode.window.showErrorMessage(
+            `Line Note: Could not navigate to the specified location. ${error.message}`
+          )
         }
       }
     ),
