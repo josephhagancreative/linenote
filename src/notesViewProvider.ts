@@ -146,51 +146,88 @@ export class NotesViewProvider
       console.log("Line Note: No root folders found")
       return []
     }
-    const [, noteRoot] = result
-    const relativePath = path.relative(noteRoot, filePath)
+    const [projectRoot, noteRoot] = result
     const notes: NoteItem[] = []
 
     try {
-      const noteDir = path.join(noteRoot, relativePath)
-      console.log("Line Note: Looking for notes in directory:", noteDir)
-      if (await fs.pathExists(noteDir)) {
-        const entries = await fs.readdir(noteDir)
-        console.log(
-          "Line Note: Found entries in note directory:",
-          entries.length
-        )
-        for (const entry of entries) {
-          if (entry.endsWith(".md")) {
-            try {
-              const notePath = path.join(noteDir, entry)
-              console.log("Line Note: Processing note:", notePath)
-              const note = await Note.fromNotePath(notePath)
-              const content = await note.read()
-              notes.push(new NoteItem(note, content))
-              console.log(
-                "Line Note: Added note for lines:",
-                note.from,
-                "-",
-                note.to
-              )
-            } catch (error) {
-              console.error(
-                "Line Note: Error processing note",
-                entry,
-                ":",
-                error
-              )
-            }
+      // Search for notes using the old format pattern
+      // Notes are stored as: noteRoot/path/to/file.js#L1.md
+      const relativeToProject = path.relative(projectRoot, filePath)
+      const noteFilePattern = path.join(noteRoot, relativeToProject + "#L*.md")
+
+      console.log("Line Note: Looking for notes with pattern:", noteFilePattern)
+
+      // First get all files in the notes directory
+      const allNotesInRoot = await this.getAllNotesInDirectory(noteRoot)
+
+      // Filter to find notes for this file
+      for (const notePath of allNotesInRoot) {
+        // Check if this note belongs to our file
+        if (notePath.includes(relativeToProject + "#L")) {
+          try {
+            console.log("Line Note: Processing note:", notePath)
+            const note = await Note.fromNotePath(notePath)
+            const content = await note.read()
+            notes.push(new NoteItem(note, content))
+            console.log(
+              "Line Note: Added note for lines:",
+              note.from,
+              "-",
+              note.to
+            )
+          } catch (error) {
+            console.error(
+              "Line Note: Error processing note",
+              notePath,
+              ":",
+              error
+            )
           }
         }
+      }
+
+      if (notes.length === 0) {
+        console.log("Line Note: No notes found for file:", filePath)
       } else {
-        console.log("Line Note: Note directory does not exist:", noteDir)
+        console.log(
+          "Line Note: Found",
+          notes.length,
+          "notes for file:",
+          filePath
+        )
       }
     } catch (error) {
       console.error("Line Note: Error getting notes for file:", error)
     }
 
     return notes
+  }
+
+  // Helper method to get all note files recursively
+  private async getAllNotesInDirectory(directory: string): Promise<string[]> {
+    console.log("Line Note: Getting all notes in directory:", directory)
+    const result: string[] = []
+
+    try {
+      const entries = await fs.readdir(directory, { withFileTypes: true })
+
+      for (const entry of entries) {
+        const fullPath = path.join(directory, entry.name)
+
+        if (entry.isDirectory()) {
+          // Recursively search subdirectories
+          const subDirNotes = await this.getAllNotesInDirectory(fullPath)
+          result.push(...subDirNotes)
+        } else if (entry.name.endsWith(".md")) {
+          // Add note files
+          result.push(fullPath)
+        }
+      }
+    } catch (error) {
+      console.error("Line Note: Error listing directory:", directory, error)
+    }
+
+    return result
   }
 }
 
